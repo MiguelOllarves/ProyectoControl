@@ -82,7 +82,7 @@ Abre http://localhost:5173
 
 ## Despliegue Completo en Vercel + Supabase (Todo en 1 Proyecto)
 
-El repositorio incluye [vercel.json](vercel.json), [api/index.py](api/index.py) y [requirements.txt](requirements.txt) en la raíz para desplegar **Frontend Vue 3 PWA + Backend FastAPI + Vercel Cron** en un solo proyecto de Vercel conectado a Supabase:
+El repositorio incluye [vercel.json](vercel.json) (modo **Vercel Services**) y [backend/main.py](backend/main.py) para desplegar **Frontend Vue 3 PWA + Backend FastAPI + Vercel Cron** en un solo proyecto de Vercel conectado a Supabase:
 
 1. Entra a https://vercel.com/new e importa `MiguelOllarves/ProyectoControl`.
 2. Deja **Root Directory** en la raíz (`./`) — Vercel leerá `vercel.json` automáticamente.
