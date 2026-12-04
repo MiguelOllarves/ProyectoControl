@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -46,6 +47,11 @@ class Settings(BaseSettings):
     ENABLE_SCHEDULER: bool = True
     AUTO_SEED_DEMO_DATA: bool = True
     TIMEZONE: str = "America/Caracas"
+    CRON_SECRET: str = ""
+
+    @property
+    def is_vercel(self) -> bool:
+        return bool(os.getenv("VERCEL"))
 
     @field_validator("DATABASE_URL")
     @classmethod

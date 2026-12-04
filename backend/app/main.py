@@ -22,14 +22,14 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     settings = get_settings()
-    await init_db_schema()
-
-    session_factory = get_session_factory()
-    async with session_factory() as db:
-        await bootstrap_initial_data(db)
+    if not (settings.is_postgres and settings.APP_ENV == "production"):
+        await init_db_schema()
+        session_factory = get_session_factory()
+        async with session_factory() as db:
+            await bootstrap_initial_data(db)
 
     scheduler: AsyncIOScheduler | None = None
-    if settings.ENABLE_SCHEDULER and settings.APP_ENV != "test":
+    if settings.ENABLE_SCHEDULER and settings.APP_ENV != "test" and not settings.is_vercel:
         scheduler = AsyncIOScheduler(timezone=settings.TIMEZONE)
         # Verificación automática periódica cada 30 minutos
         scheduler.add_job(run_scheduled_check_all, "interval", minutes=30, id="automation_heartbeat", replace_existing=True)

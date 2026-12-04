@@ -1,18 +1,33 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, Request
+import hmac
+
+from fastapi import APIRouter, Depends, Header, Query, Request
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_client_ip, require_permission
+from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.exceptions import not_found
+from app.core.exceptions import not_found, unauthorized
 from app.models.entities import AutomationRule, AutomationRun, Profile
 from app.schemas.domain import AutomationRuleOut, AutomationRuleUpdate, AutomationRunOut
 from app.services.audit_service import log_activity
-from app.services.automation_service import execute_automation_rule
+from app.services.automation_service import execute_automation_rule, run_scheduled_check_all
 
 router = APIRouter(prefix="/automations", tags=["Automatizaciones"])
+
+
+@router.get("/cron")
+async def vercel_cron_trigger(authorization: str | None = Header(default=None)):
+    """Endpoint ejecutado por Vercel Cron Jobs para correr las automatizaciones activas."""
+    settings = get_settings()
+    if settings.CRON_SECRET:
+        expected = f"Bearer {settings.CRON_SECRET}"
+        if not authorization or not hmac.compare_digest(authorization, expected):
+            raise unauthorized("CRON_SECRET inválido")
+    await run_scheduled_check_all()
+    return {"status": "ok", "message": "Automatizaciones programadas ejecutadas correctamente"}
 
 
 @router.get("/rules", response_model=list[AutomationRuleOut])

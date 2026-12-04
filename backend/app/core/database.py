@@ -4,6 +4,7 @@ from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
@@ -27,8 +28,13 @@ def get_engine() -> AsyncEngine:
         elif settings.is_postgres:
             # Requerido para Supabase Transaction Pooler (PgBouncer puerto 6543)
             connect_args = {"statement_cache_size": 0, "prepared_statement_cache_size": 0}
-            engine_kwargs["pool_size"] = 5
-            engine_kwargs["max_overflow"] = 10
+            if settings.is_vercel:
+                # En Vercel Serverless delegamos el pool a Supabase PgBouncer
+                engine_kwargs["poolclass"] = NullPool
+                engine_kwargs.pop("pool_pre_ping", None)
+            else:
+                engine_kwargs["pool_size"] = 5
+                engine_kwargs["max_overflow"] = 10
         _engine = create_async_engine(
             settings.DATABASE_URL,
             connect_args=connect_args,

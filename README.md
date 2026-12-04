@@ -80,14 +80,21 @@ Abre http://localhost:5173
    python scripts/migrate_sqlite_to_supabase.py --target-url "postgresql://postgres:<PASSWORD>@db.<PROJECT_REF>.supabase.co:5432/postgres" --dependencia CMD-GRAL
    ```
 
-## Despliegue Frontend en Vercel
+## Despliegue Completo en Vercel + Supabase (Todo en 1 Proyecto)
 
-1. Importa el repositorio en Vercel seleccionando **Root Directory:** `frontend`.
-2. Framework Preset: **Vite** (`npm run build`, Output Directory: `dist`).
-3. Configura las variables de entorno en Vercel (ver `frontend/.env.example`):
-   - `VITE_API_BASE_URL=https://tu-backend-fastapi.com/api/v1`
-   - `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (opcionales si usas cliente directo).
-4. `frontend/vercel.json` ya incluye las reescrituras SPA y cabeceras de seguridad y Service Worker.
+El repositorio incluye [vercel.json](vercel.json), [api/index.py](api/index.py) y [requirements.txt](requirements.txt) en la raíz para desplegar **Frontend Vue 3 PWA + Backend FastAPI + Vercel Cron** en un solo proyecto de Vercel conectado a Supabase:
+
+1. Entra a https://vercel.com/new e importa `MiguelOllarves/ProyectoControl`.
+2. Deja **Root Directory** en la raíz (`./`) — Vercel leerá `vercel.json` automáticamente.
+3. Configura las **Environment Variables** en Vercel:
+   - `APP_ENV` = `production`
+   - `AUTH_PROVIDER` = `local` (o `supabase` si agregas tus API keys de Supabase Auth)
+   - `DATABASE_URL` = `postgresql+asyncpg://postgres.<PROJECT_REF>:<PASSWORD>@aws-1-us-east-2.pooler.supabase.com:6543/postgres`
+   - `JWT_SECRET_KEY` = *(clave secreta de 32+ caracteres)*
+   - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` = *(tus llaves Web Push)*
+   - `VITE_VAPID_PUBLIC_KEY` = *(la misma llave pública VAPID)*
+   - `CRON_SECRET` = *(opcional, para proteger el Cron diario `/api/v1/automations/cron`)*
+4. Pulsa **Deploy**. El frontend y la API quedarán en el mismo dominio (`https://tu-app.vercel.app` y `https://tu-app.vercel.app/api/v1`).
 
 ## Pruebas Automatizadas
 
