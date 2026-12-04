@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    Uuid,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -32,11 +33,11 @@ def new_uuid() -> str:
 class Dependencia(Base):
     __tablename__ = "dependencias"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
     codigo: Mapped[str] = mapped_column(String(30), unique=True, nullable=False, index=True)
     nombre: Mapped[str] = mapped_column(String(160), nullable=False)
     siglas: Mapped[str] = mapped_column(String(30), nullable=False)
-    parent_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("dependencias.id", ondelete="SET NULL"), nullable=True)
+    parent_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("dependencias.id", ondelete="SET NULL"), nullable=True)
     nivel: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     descripcion: Mapped[str | None] = mapped_column(Text, nullable=True)
     activa: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -65,7 +66,7 @@ class EstatusCatalogo(Base):
 class Profile(Base):
     __tablename__ = "profiles"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
     password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)  # Usado en AUTH_PROVIDER=local
     cedula: Mapped[str | None] = mapped_column(String(15), unique=True, nullable=True)
@@ -75,7 +76,7 @@ class Profile(Base):
     telefono: Mapped[str | None] = mapped_column(String(30), nullable=True)
     avatar_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     role: Mapped[str] = mapped_column(String(30), default="consulta", nullable=False, index=True)
-    dependencia_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("dependencias.id", ondelete="RESTRICT"), nullable=True, index=True)
+    dependencia_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("dependencias.id", ondelete="RESTRICT"), nullable=True, index=True)
     activo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     ultimo_acceso: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
@@ -87,14 +88,14 @@ class Profile(Base):
 class Personal(Base):
     __tablename__ = "personal"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
     cedula: Mapped[str] = mapped_column(String(15), unique=True, nullable=False, index=True)
     apellidos_nombres: Mapped[str] = mapped_column(String(180), nullable=False)
     nombre_normalizado: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     grado: Mapped[str] = mapped_column(String(15), nullable=False)
     categoria: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     antiguedad: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    dependencia_id: Mapped[str] = mapped_column(String(36), ForeignKey("dependencias.id", ondelete="RESTRICT"), nullable=False, index=True)
+    dependencia_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("dependencias.id", ondelete="RESTRICT"), nullable=False, index=True)
     estatus_id: Mapped[int] = mapped_column(Integer, ForeignKey("estatus_catalogo.id", ondelete="RESTRICT"), nullable=False, index=True)
     estatus_actual: Mapped[str] = mapped_column(String(80), default="Disponible", nullable=False)
     fecha_salida: Mapped[date | None] = mapped_column(Date, nullable=True)
@@ -102,8 +103,8 @@ class Personal(Base):
     observaciones: Mapped[str | None] = mapped_column(Text, nullable=True)
     orden: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     activo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    created_by: Mapped[str | None] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
-    updated_by: Mapped[str | None] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    updated_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
@@ -115,9 +116,9 @@ class ParteDiario(Base):
     __tablename__ = "partes_diarios"
     __table_args__ = (UniqueConstraint("fecha", "dependencia_id", name="uq_parte_fecha_dependencia"),)
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
     fecha: Mapped[date] = mapped_column(Date, nullable=False, index=True)
-    dependencia_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("dependencias.id", ondelete="CASCADE"), nullable=True)
+    dependencia_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("dependencias.id", ondelete="CASCADE"), nullable=True)
     total_efectivos: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     disponibles: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     faltas: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
@@ -131,9 +132,9 @@ class ParteDiario(Base):
 class ParteDiarioDetalle(Base):
     __tablename__ = "partes_diarios_detalle"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
-    parte_id: Mapped[str] = mapped_column(String(36), ForeignKey("partes_diarios.id", ondelete="CASCADE"), nullable=False, index=True)
-    personal_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("personal.id", ondelete="SET NULL"), nullable=True)
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    parte_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("partes_diarios.id", ondelete="CASCADE"), nullable=False, index=True)
+    personal_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("personal.id", ondelete="SET NULL"), nullable=True)
     cedula: Mapped[str] = mapped_column(String(15), nullable=False)
     apellidos_nombres: Mapped[str] = mapped_column(String(180), nullable=False)
     grado: Mapped[str] = mapped_column(String(15), nullable=False)
@@ -146,11 +147,11 @@ class ParteDiarioDetalle(Base):
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
-    actor_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    actor_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
     actor_nombre: Mapped[str] = mapped_column(String(180), default="Sistema", nullable=False)
     actor_role: Mapped[str] = mapped_column(String(30), default="sistema", nullable=False)
-    dependencia_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("dependencias.id", ondelete="SET NULL"), nullable=True, index=True)
+    dependencia_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("dependencias.id", ondelete="SET NULL"), nullable=True, index=True)
     modulo: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     accion: Mapped[str] = mapped_column(String(50), nullable=False)
     entidad: Mapped[str] = mapped_column(String(60), nullable=False)
@@ -165,9 +166,9 @@ class AuditLog(Base):
 class Notification(Base):
     __tablename__ = "notifications"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
-    user_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=True, index=True)
-    dependencia_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("dependencias.id", ondelete="CASCADE"), nullable=True, index=True)
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    user_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=True, index=True)
+    dependencia_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("dependencias.id", ondelete="CASCADE"), nullable=True, index=True)
     titulo: Mapped[str] = mapped_column(String(160), nullable=False)
     mensaje: Mapped[str] = mapped_column(Text, nullable=False)
     tipo: Mapped[str] = mapped_column(String(20), default="info", nullable=False)
@@ -181,8 +182,8 @@ class Notification(Base):
 class PushSubscription(Base):
     __tablename__ = "push_subscriptions"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
-    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True)
     endpoint: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     p256dh: Mapped[str] = mapped_column(Text, nullable=False)
     auth: Mapped[str] = mapped_column(Text, nullable=False)
@@ -196,14 +197,14 @@ class PushSubscription(Base):
 class AutomationRule(Base):
     __tablename__ = "automation_rules"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
     codigo: Mapped[str] = mapped_column(String(60), unique=True, nullable=False)
     nombre: Mapped[str] = mapped_column(String(140), nullable=False)
     descripcion: Mapped[str | None] = mapped_column(Text, nullable=True)
     tipo: Mapped[str] = mapped_column(String(40), nullable=False)
     cron_expression: Mapped[str] = mapped_column(String(60), default="0 7 * * *", nullable=False)
     activa: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    dependencia_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("dependencias.id", ondelete="CASCADE"), nullable=True)
+    dependencia_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("dependencias.id", ondelete="CASCADE"), nullable=True)
     config: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     ultima_ejecucion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ultimo_estado: Mapped[str | None] = mapped_column(String(20), nullable=True)
@@ -214,8 +215,8 @@ class AutomationRule(Base):
 class AutomationRun(Base):
     __tablename__ = "automation_runs"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
-    rule_id: Mapped[str] = mapped_column(String(36), ForeignKey("automation_rules.id", ondelete="CASCADE"), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    rule_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("automation_rules.id", ondelete="CASCADE"), nullable=False, index=True)
     estado: Mapped[str] = mapped_column(String(20), nullable=False)
     resumen: Mapped[str] = mapped_column(Text, nullable=False)
     registros_afectados: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
@@ -227,7 +228,7 @@ class AutomationRun(Base):
 class UserPreference(Base):
     __tablename__ = "user_preferences"
 
-    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True)
     tema: Mapped[str] = mapped_column(String(16), default="system", nullable=False)
     idioma: Mapped[str] = mapped_column(String(10), default="es-VE", nullable=False)
     formato_fecha: Mapped[str] = mapped_column(String(20), default="DD/MM/YYYY", nullable=False)
@@ -248,5 +249,5 @@ class SystemSetting(Base):
     valor: Mapped[dict] = mapped_column(JSON, nullable=False)
     descripcion: Mapped[str | None] = mapped_column(Text, nullable=True)
     categoria: Mapped[str] = mapped_column(String(40), default="general", nullable=False)
-    updated_by: Mapped[str | None] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    updated_by: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

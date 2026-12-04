@@ -20,14 +20,19 @@ def get_engine() -> AsyncEngine:
     global _engine
     if _engine is None:
         settings = get_settings()
-        connect_args = {}
+        connect_args: dict = {}
+        engine_kwargs: dict = {"echo": settings.DEBUG, "pool_pre_ping": True}
         if settings.DATABASE_URL.startswith("sqlite"):
             connect_args = {"check_same_thread": False}
+        elif settings.is_postgres:
+            # Requerido para Supabase Transaction Pooler (PgBouncer puerto 6543)
+            connect_args = {"statement_cache_size": 0, "prepared_statement_cache_size": 0}
+            engine_kwargs["pool_size"] = 5
+            engine_kwargs["max_overflow"] = 10
         _engine = create_async_engine(
             settings.DATABASE_URL,
-            echo=settings.DEBUG,
-            pool_pre_ping=True,
             connect_args=connect_args,
+            **engine_kwargs,
         )
     return _engine
 

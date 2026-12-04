@@ -130,7 +130,12 @@ def read_sqlite_records(sqlite_path: Path) -> list[dict]:
     return rows
 
 
-def migrate_to_postgres(records: list[dict], target_url: str, dependencia_codigo: str) -> tuple[int, int]:
+def migrate_to_postgres(
+    records: list[dict],
+    target_url: str,
+    dependencia_codigo: str,
+    distribute_subdeps: bool = False,
+) -> tuple[int, int]:
     try:
         psycopg = importlib.import_module("psycopg")
     except ImportError as exc:
@@ -148,10 +153,21 @@ def migrate_to_postgres(records: list[dict], target_url: str, dependencia_codigo
                 raise RuntimeError(f"Dependencia {dependencia_codigo!r} no existe. Ejecuta supabase/seed.sql primero.")
             dep_id = dep_row[0]
 
+            target_dep_ids = [dep_id]
+            if distribute_subdeps:
+                cur.execute(
+                    "SELECT id FROM public.dependencias WHERE parent_id = %s AND activa = TRUE ORDER BY codigo",
+                    (dep_id,),
+                )
+                sub_rows = [r[0] for r in cur.fetchall()]
+                if sub_rows:
+                    target_dep_ids = sub_rows
+
             cur.execute("SELECT id, nombre FROM public.estatus_catalogo")
             estatus_map = {nombre.upper(): eid for eid, nombre in cur.fetchall()}
 
-            for rec in records:
+            for idx, rec in enumerate(records):
+                assigned_dep_id = target_dep_ids[idx % len(target_dep_ids)]
                 est_key = rec["estatus_actual"].upper()
                 if est_key not in estatus_map:
                     cur.execute(
@@ -193,7 +209,7 @@ def migrate_to_postgres(records: list[dict], target_url: str, dependencia_codigo
                         rec["grado"],
                         rec["categoria"],
                         rec["antiguedad"],
-                        dep_id,
+                        assigned_dep_id,
                         estatus_id,
                         rec["estatus_actual"],
                         rec["fecha_salida"],
@@ -214,6 +230,7 @@ def main() -> int:
     parser.add_argument("--sqlite-path", type=Path, default=None, help="Ruta a datos.db")
     parser.add_argument("--target-url", default=os.getenv("DATABASE_URL", ""), help="PostgreSQL connection string")
     parser.add_argument("--dependencia", default="CMD-GRAL", help="Código de dependencia destino")
+    parser.add_argument("--distribute-subdeps", action="store_true", help="Distribuye registros entre sub-dependencias hijas")
     parser.add_argument("--dry-run", action="store_true", help="Solo valida y muestra estadísticas sin escribir")
     args = parser.parse_args()
 
@@ -256,7 +273,7 @@ def main() -> int:
         return 1
 
     pg_url = args.target_url.replace("postgresql+asyncpg://", "postgresql://")
-    inserted, updated = migrate_to_postgres(cleaned, pg_url, args.dependencia)
+    inserted, updated = migrate_to_postgres(cleaned, pg_url, args.dependencia, args.distribute_subdeps)
     print(f"Migración completada -> Insertados: {inserted}, Actualizados: {updated}")
     return 0
 

@@ -51,8 +51,9 @@ CREATE TABLE IF NOT EXISTS public.estatus_catalogo (
 -- 3. PERFILES DE USUARIO Y ROLES POR DEPENDENCIA (vinculado a Supabase Auth)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.profiles (
-    id UUID PRIMARY KEY, -- Coincide con auth.users(id) en Supabase
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(), -- Coincide con auth.users(id) en Supabase Auth
     email VARCHAR(255) NOT NULL UNIQUE,
+    password_hash TEXT, -- Opcional: usado cuando AUTH_PROVIDER=local
     cedula VARCHAR(15) UNIQUE,
     apellidos_nombres VARCHAR(180) NOT NULL,
     grado VARCHAR(15),
