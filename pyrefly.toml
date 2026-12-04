@@ -1,0 +1,4 @@
+project-includes = ["backend", "scripts"]
+project-excludes = ["legacy", "parte_numerico", "frontend", "**/.venv", "**/node_modules"]
+search-path = ["backend", "scripts"]
+python-interpreter-path = "backend/.venv/Scripts/python.exe"

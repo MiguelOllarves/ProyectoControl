@@ -1,0 +1,31 @@
+from app.models.entities import (
+    AuditLog,
+    AutomationRule,
+    AutomationRun,
+    Dependencia,
+    EstatusCatalogo,
+    Notification,
+    ParteDiario,
+    ParteDiarioDetalle,
+    Personal,
+    Profile,
+    PushSubscription,
+    SystemSetting,
+    UserPreference,
+)
+
+__all__ = [
+    "AuditLog",
+    "AutomationRule",
+    "AutomationRun",
+    "Dependencia",
+    "EstatusCatalogo",
+    "Notification",
+    "ParteDiario",
+    "ParteDiarioDetalle",
+    "Personal",
+    "Profile",
+    "PushSubscription",
+    "SystemSetting",
+    "UserPreference",
+]

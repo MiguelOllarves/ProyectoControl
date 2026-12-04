@@ -1,0 +1,44 @@
+# Entorno y secretos
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
+frontend/.env.local
+
+# Bases de datos, volcados con datos personales (PII) y respaldo legacy local
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*dump*.txt
+legacy/
+parte_numerico/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Node / Vue / Vite / Vercel
+node_modules/
+frontend/dist/
+frontend/.vercel/
+frontend/dev-dist/
+*.log
+npm-debug.log*
+
+# IDEs / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
