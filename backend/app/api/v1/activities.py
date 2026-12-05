@@ -26,8 +26,10 @@ async def list_activities(
     db: AsyncSession = Depends(get_db),
 ):
     stmt = select(AuditLog)
+    if user.direccion_id:
+        stmt = stmt.where(AuditLog.direccion_id == user.direccion_id)
 
-    if solo_mias or not has_permission(user.role, "activities:view"):
+    if solo_mias or not has_permission(user.role, "activities:view", user.custom_permissions or []):
         stmt = stmt.where(AuditLog.actor_id == user.id)
     elif user.role != "super_admin":
         accessible = await get_accessible_dependencia_ids(db, user)

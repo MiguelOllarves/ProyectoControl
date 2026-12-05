@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
-from app.core.constants import ALL_GRADOS, GRADOS_POR_CATEGORIA, ROLES
+from app.core.constants import ALL_GRADOS, CATEGORIAS_NO_MILITAR, GRADOS_POR_CATEGORIA
 
 CEDULA_REGEX = re.compile(r"^[0-9]{5,12}$")
 COLOR_REGEX = re.compile(r"^(#[0-9a-fA-F]{3,8}|hsl\([0-9.,%\s]+\))$")
@@ -29,7 +29,7 @@ def validate_strong_password(password: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# AUTH & PROFILE SCHEMAS
+# AUTH & MULTI-TENANT REGISTRATION SCHEMAS
 # ---------------------------------------------------------------------------
 class LoginRequest(BaseModel):
     email: EmailStr
@@ -45,6 +45,12 @@ class RegisterRequest(BaseModel):
     cargo: str | None = Field(default=None, max_length=120)
     telefono: str | None = Field(default=None, max_length=30)
     dependencia_id: str | None = None
+    # Modo Multi-Tenant: crear una nueva Dirección / Unidad totalmente aislada y vacía
+    crear_nueva_direccion: bool = False
+    nueva_direccion_nombre: str | None = Field(default=None, max_length=220)
+    nueva_direccion_siglas: str | None = Field(default=None, max_length=40)
+    nueva_direccion_codigo: str | None = Field(default=None, max_length=40)
+    nueva_direccion_guarnicion: str | None = Field(default=None, max_length=120)
 
     @field_validator("password")
     @classmethod
@@ -73,9 +79,18 @@ class RegisterRequest(BaseModel):
         if not v:
             return None
         clean = v.strip().upper()
-        if clean not in ALL_GRADOS:
+        if clean not in ALL_GRADOS and clean != "CIVIL":
             raise ValueError(f"Grado inválido. Permitidos: {', '.join(ALL_GRADOS)}")
         return clean
+
+    @model_validator(mode="after")
+    def validate_new_direction(self) -> "RegisterRequest":
+        if self.crear_nueva_direccion:
+            if not self.nueva_direccion_nombre or len(self.nueva_direccion_nombre.strip()) < 3:
+                raise ValueError("Debes indicar el nombre de la nueva Dirección / Unidad")
+            if not self.nueva_direccion_siglas or len(self.nueva_direccion_siglas.strip()) < 2:
+                raise ValueError("Debes indicar las siglas de la nueva Dirección / Unidad")
+        return self
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -105,9 +120,15 @@ class ProfileOut(BaseModel):
     avatar_url: str | None = None
     role: str
     role_label: str = ""
+    direccion_id: str | None = None
+    direccion_nombre: str | None = None
+    direccion_siglas: str | None = None
     dependencia_id: str | None = None
     dependencia_nombre: str | None = None
     dependencia_siglas: str | None = None
+    departamento_id: str | None = None
+    departamento_nombre: str | None = None
+    custom_permissions: list[str] = Field(default_factory=list)
     activo: bool = True
     ultimo_acceso: datetime | None = None
     created_at: datetime | None = None
@@ -153,20 +174,45 @@ class ProfileUpdateRequest(BaseModel):
         if v is None or v == "":
             return None
         clean = v.strip().upper()
-        if clean not in ALL_GRADOS:
+        if clean not in ALL_GRADOS and clean != "CIVIL":
             raise ValueError("Grado militar inválido")
         return clean
+
+
+class AdminUserCreateRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    apellidos_nombres: str = Field(min_length=3, max_length=180)
+    cedula: str | None = Field(default=None, max_length=15)
+    grado: str | None = Field(default=None, max_length=15)
+    cargo: str | None = Field(default=None, max_length=120)
+    role: Literal["super_admin", "comandante", "jefe_dependencia", "operador", "consulta"] = "operador"
+    dependencia_id: str | None = None
+    departamento_id: str | None = None
+    custom_permissions: list[str] = Field(default_factory=list)
+
+    @field_validator("password")
+    @classmethod
+    def check_pwd(cls, v: str) -> str:
+        return validate_strong_password(v)
+
+    @field_validator("apellidos_nombres")
+    @classmethod
+    def clean_nom(cls, v: str) -> str:
+        return re.sub(r"\s+", " ", v.strip()).upper()
 
 
 class AdminUserUpdateRequest(BaseModel):
     role: Literal["super_admin", "comandante", "jefe_dependencia", "operador", "consulta"] | None = None
     dependencia_id: str | None = None
+    departamento_id: str | None = None
+    custom_permissions: list[str] | None = None
     activo: bool | None = None
     cargo: str | None = Field(default=None, max_length=120)
 
 
 # ---------------------------------------------------------------------------
-# DEPENDENCIAS SCHEMAS
+# DEPENDENCIAS & ESTATUS SCHEMAS
 # ---------------------------------------------------------------------------
 class DependenciaCreate(BaseModel):
     codigo: str = Field(min_length=2, max_length=30)
@@ -212,9 +258,6 @@ class DependenciaOut(BaseModel):
     created_at: datetime
 
 
-# ---------------------------------------------------------------------------
-# ESTATUS CATÁLOGO SCHEMAS
-# ---------------------------------------------------------------------------
 class EstatusCreate(BaseModel):
     nombre: str = Field(min_length=2, max_length=80)
     codigo_corto: str | None = Field(default=None, min_length=1, max_length=30)
@@ -258,19 +301,29 @@ class EstatusOut(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# PERSONAL SCHEMAS (Validaciones estrictas en cada campo y relación)
+# PERSONAL SCHEMAS (Militar y No Militar + Ficha Completa)
 # ---------------------------------------------------------------------------
 class PersonalBaseValidation(BaseModel):
     cedula: str = Field(min_length=5, max_length=15)
     apellidos_nombres: str = Field(min_length=3, max_length=180)
+    tipo_personal: Literal["militar", "no_militar"] = "militar"
     categoria: str
-    grado: str
+    grado: str = "CIVIL"
+    arma_servicio: str | None = Field(default=None, max_length=80)
+    clasificacion_civil: str | None = Field(default=None, max_length=80)
     antiguedad: int | None = Field(default=None, ge=1950, le=2100)
+    fecha_nacimiento: date | None = None
+    foto_url: str | None = Field(default=None, max_length=1500000)
+    direccion_habitacion: str | None = Field(default=None, max_length=500)
+    telefono: str | None = Field(default=None, max_length=40)
     dependencia_id: str | None = None
+    departamento_id: str | None = None
+    cargo_id: str | None = None
     estatus_actual: str = Field(default="Disponible", min_length=2, max_length=80)
     fecha_salida: date | None = None
     fecha_llegada: date | None = None
     observaciones: str | None = Field(default=None, max_length=500)
+    soporte_documental: str | None = Field(default=None, max_length=500)
 
     @field_validator("cedula")
     @classmethod
@@ -291,24 +344,25 @@ class PersonalBaseValidation(BaseModel):
     @field_validator("grado")
     @classmethod
     def validate_grado(cls, v: str) -> str:
-        return v.strip().upper()
-
-    @field_validator("categoria")
-    @classmethod
-    def validate_categoria(cls, v: str) -> str:
-        clean = v.strip()
-        if clean not in GRADOS_POR_CATEGORIA:
-            raise ValueError(f"Categoría inválida. Opciones: {', '.join(GRADOS_POR_CATEGORIA.keys())}")
-        return clean
+        return v.strip().upper() or "CIVIL"
 
     @model_validator(mode="after")
     def validate_cross_fields(self) -> "PersonalBaseValidation":
-        allowed = GRADOS_POR_CATEGORIA.get(self.categoria, [])
-        if self.grado not in allowed:
-            raise ValueError(f"El grado '{self.grado}' no pertenece a '{self.categoria}'. Permitidos: {', '.join(allowed)}")
+        if self.tipo_personal == "militar":
+            if self.categoria not in GRADOS_POR_CATEGORIA:
+                raise ValueError(f"Categoría militar inválida. Opciones: {', '.join(GRADOS_POR_CATEGORIA.keys())}")
+            allowed = GRADOS_POR_CATEGORIA.get(self.categoria, [])
+            if self.grado not in allowed:
+                raise ValueError(f"El grado '{self.grado}' no pertenece a '{self.categoria}'. Permitidos: {', '.join(allowed)}")
+        else:
+            if not self.categoria or self.categoria not in CATEGORIAS_NO_MILITAR:
+                self.categoria = self.clasificacion_civil or "Personal Civil"
+            if not self.grado:
+                self.grado = "CIVIL"
+
         if self.fecha_salida and self.fecha_llegada and self.fecha_llegada < self.fecha_salida:
             raise ValueError("La fecha de llegada no puede ser anterior a la fecha de salida")
-        if self.estatus_actual.strip().lower() == "disponible":
+        if self.estatus_actual.strip().lower() in ("disponible", "presente / activo"):
             self.fecha_salida = None
             self.fecha_llegada = None
         return self
@@ -321,14 +375,24 @@ class PersonalCreate(PersonalBaseValidation):
 class PersonalUpdate(BaseModel):
     cedula: str | None = Field(default=None, min_length=5, max_length=15)
     apellidos_nombres: str | None = Field(default=None, min_length=3, max_length=180)
+    tipo_personal: Literal["militar", "no_militar"] | None = None
     categoria: str | None = None
     grado: str | None = None
+    arma_servicio: str | None = Field(default=None, max_length=80)
+    clasificacion_civil: str | None = Field(default=None, max_length=80)
     antiguedad: int | None = Field(default=None, ge=1950, le=2100)
+    fecha_nacimiento: date | None = None
+    foto_url: str | None = Field(default=None, max_length=1500000)
+    direccion_habitacion: str | None = Field(default=None, max_length=500)
+    telefono: str | None = Field(default=None, max_length=40)
     dependencia_id: str | None = None
+    departamento_id: str | None = None
+    cargo_id: str | None = None
     estatus_actual: str | None = Field(default=None, min_length=2, max_length=80)
     fecha_salida: date | None = None
     fecha_llegada: date | None = None
     observaciones: str | None = Field(default=None, max_length=500)
+    soporte_documental: str | None = Field(default=None, max_length=500)
     orden: int | None = Field(default=None, ge=0)
 
     @field_validator("cedula")
@@ -353,16 +417,6 @@ class PersonalUpdate(BaseModel):
     def validate_grado(cls, v: str | None) -> str | None:
         return v.strip().upper() if v is not None else None
 
-    @field_validator("categoria")
-    @classmethod
-    def validate_categoria(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        clean = v.strip()
-        if clean not in GRADOS_POR_CATEGORIA:
-            raise ValueError("Categoría inválida")
-        return clean
-
     @model_validator(mode="after")
     def validate_dates(self) -> "PersonalUpdate":
         if self.fecha_salida and self.fecha_llegada and self.fecha_llegada < self.fecha_salida:
@@ -372,6 +426,7 @@ class PersonalUpdate(BaseModel):
 
 class PersonalBulkImportRequest(BaseModel):
     dependencia_id: str | None = None
+    departamento_id: str | None = None
     registros: list[PersonalCreate] = Field(min_length=1, max_length=2000)
 
 
@@ -384,19 +439,32 @@ class PersonalOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
+    direccion_id: str | None = None
     cedula: str
     apellidos_nombres: str
+    tipo_personal: str = "militar"
     grado: str
     categoria: str
+    arma_servicio: str | None = None
+    clasificacion_civil: str | None = None
     antiguedad: int | None
+    fecha_nacimiento: date | None = None
+    foto_url: str | None = None
+    direccion_habitacion: str | None = None
+    telefono: str | None = None
     dependencia_id: str
     dependencia_nombre: str = ""
     dependencia_siglas: str = ""
+    departamento_id: str | None = None
+    departamento_nombre: str = ""
+    cargo_id: str | None = None
+    cargo_nombre: str = ""
     estatus_id: int
     estatus_actual: str
     fecha_salida: date | None
     fecha_llegada: date | None
     observaciones: str | None
+    soporte_documental: str | None = None
     orden: int
     activo: bool
     vencido: bool = False
@@ -405,7 +473,7 @@ class PersonalOut(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# NOTIFICATIONS & PUSH SCHEMAS
+# NOTIFICATIONS, AUTOMATIONS, AUDIT, PREFERENCES SCHEMAS
 # ---------------------------------------------------------------------------
 class PushKeys(BaseModel):
     p256dh: str = Field(min_length=10)
@@ -446,9 +514,6 @@ class NotificationOut(BaseModel):
     created_at: datetime
 
 
-# ---------------------------------------------------------------------------
-# AUTOMATION SCHEMAS
-# ---------------------------------------------------------------------------
 class AutomationRuleUpdate(BaseModel):
     nombre: str | None = Field(default=None, min_length=3, max_length=140)
     descripcion: str | None = Field(default=None, max_length=500)
@@ -463,7 +528,7 @@ class AutomationRuleUpdate(BaseModel):
             return None
         clean = v.strip()
         if not CRON_REGEX.match(clean):
-            raise ValueError("Expresión cron inválida (esperado formato de 5 campos: min hora día mes sem)")
+            raise ValueError("Expresión cron inválida (esperado formato de 5 campos)")
         return clean
 
 
@@ -497,9 +562,6 @@ class AutomationRunOut(BaseModel):
     finalizado_en: datetime
 
 
-# ---------------------------------------------------------------------------
-# ACTIVITIES / AUDIT SCHEMAS
-# ---------------------------------------------------------------------------
 class AuditLogOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -524,9 +586,6 @@ class AuditConfigUpdate(BaseModel):
     eventos_activos: list[str] = Field(min_length=1)
 
 
-# ---------------------------------------------------------------------------
-# USER PREFERENCES & SYSTEM SETTINGS SCHEMAS
-# ---------------------------------------------------------------------------
 class UserPreferencesUpdate(BaseModel):
     tema: Literal["light", "dark", "system"] | None = None
     idioma: Literal["es-VE", "es-ES", "en-US"] | None = None

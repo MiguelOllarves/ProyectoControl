@@ -53,6 +53,10 @@ export const useAuthStore = defineStore('auth', () => {
     grado?: string
     cargo?: string
     dependencia_id?: string
+    crear_nueva_direccion?: boolean
+    nueva_direccion_nombre?: string
+    nueva_direccion_siglas?: string
+    nueva_direccion_guarnicion?: string
   }) {
     loading.value = true
     try {

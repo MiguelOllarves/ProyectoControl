@@ -81,6 +81,7 @@ async def create_dependencia(
             raise bad_request("La dependencia padre especificada no existe")
 
     dep = Dependencia(
+        direccion_id=user.direccion_id,
         codigo=payload.codigo,
         nombre=payload.nombre,
         siglas=payload.siglas,

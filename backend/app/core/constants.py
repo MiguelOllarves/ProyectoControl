@@ -7,6 +7,14 @@ CATEGORIAS_ORDEN = [
     "Tropa Profesional",
 ]
 
+CATEGORIAS_NO_MILITAR = [
+    "Personal Civil",
+    "Profesional Universitario",
+    "Técnico Superior",
+    "Administrativo",
+    "Obrero / Apoyo",
+]
+
 GRADOS_POR_CATEGORIA: dict[str, list[str]] = {
     "Oficiales Generales": ["GD", "GB"],
     "Oficiales Superiores": ["CNEL", "TCNEL", "MY"],
@@ -30,44 +38,57 @@ RANK_WEIGHT: dict[str, int] = {
     "SM3": 13,
     "S1": 14,
     "S2": 15,
+    "CIVIL": 50,
 }
 
-ALL_GRADOS: list[str] = list(RANK_WEIGHT.keys())
+ALL_GRADOS: list[str] = [g for g in RANK_WEIGHT.keys() if g != "CIVIL"]
 
 ROLES = ("super_admin", "comandante", "jefe_dependencia", "operador", "consulta")
 
 ROLE_LABELS: dict[str, str] = {
-    "super_admin": "Administrador General",
-    "comandante": "Comandante de Unidad",
-    "jefe_dependencia": "Jefe de Dependencia",
-    "operador": "Operador de Pase de Lista",
+    "super_admin": "Administrador de Dirección",
+    "comandante": "Director / Comandante",
+    "jefe_dependencia": "Jefe de Departamento / Personal",
+    "operador": "Operador de Personal",
     "consulta": "Consulta / Auditoría",
 }
 
-# Matriz explícita de permisos por rol (RBAC)
+ALL_PERMISSIONS_CATALOG: list[dict[str, str]] = [
+    {"code": "dashboard:view", "label": "Ver Panel de Control", "group": "General"},
+    {"code": "personal:view", "label": "Consultar Personal", "group": "Personal"},
+    {"code": "personal:create", "label": "Registrar Personal", "group": "Personal"},
+    {"code": "personal:update", "label": "Editar Ficha de Personal", "group": "Personal"},
+    {"code": "personal:delete", "label": "Eliminar Personal", "group": "Personal"},
+    {"code": "personal:bulk_import", "label": "Importar Personal por Excel", "group": "Personal"},
+    {"code": "pase_lista:update", "label": "Actualizar Pase de Lista / Estatus", "group": "Personal"},
+    {"code": "estatus:manage", "label": "Gestionar Catálogo de Estatus", "group": "Personal"},
+    {"code": "boletas:view", "label": "Ver Boletas de Permiso", "group": "Boletas"},
+    {"code": "boletas:create", "label": "Emitir Boletas de Permiso", "group": "Boletas"},
+    {"code": "boletas:approve", "label": "Aprobar / Anular Boletas", "group": "Boletas"},
+    {"code": "boletas:delete", "label": "Eliminar Boletas", "group": "Boletas"},
+    {"code": "guardias:view", "label": "Ver Roles de Guardia", "group": "Guardias"},
+    {"code": "guardias:manage", "label": "Armar Roles de Guardia y Puestos", "group": "Guardias"},
+    {"code": "orden_dia:view", "label": "Ver Orden del Día", "group": "Orden del Día"},
+    {"code": "orden_dia:manage", "label": "Generar Orden del Día y Transcripciones", "group": "Orden del Día"},
+    {"code": "media:view", "label": "Ver Afiches y Esquelas", "group": "Comunicaciones"},
+    {"code": "media:create", "label": "Generar Afiches de Cumpleaños y Esquelas", "group": "Comunicaciones"},
+    {"code": "organizacion:view", "label": "Ver Estructura de Dirección", "group": "Organización"},
+    {"code": "organizacion:manage", "label": "Gestionar Dirección, Departamentos y Cargos", "group": "Organización"},
+    {"code": "dependencias:view", "label": "Ver Dependencias", "group": "Organización"},
+    {"code": "dependencias:manage", "label": "Gestionar Dependencias", "group": "Organización"},
+    {"code": "users:view", "label": "Ver Usuarios de la Dirección", "group": "Seguridad"},
+    {"code": "users:manage", "label": "Crear y Asignar Roles/Permisos a Usuarios", "group": "Seguridad"},
+    {"code": "activities:view", "label": "Ver Bitácora de Actividades", "group": "Auditoría"},
+    {"code": "activities:configure", "label": "Configurar Auditoría", "group": "Auditoría"},
+    {"code": "automations:view", "label": "Ver Automatizaciones", "group": "Sistema"},
+    {"code": "automations:manage", "label": "Configurar Automatizaciones", "group": "Sistema"},
+    {"code": "automations:run", "label": "Ejecutar Automatizaciones", "group": "Sistema"},
+    {"code": "settings:system_manage", "label": "Ajustes Institucionales de Dirección", "group": "Sistema"},
+    {"code": "notifications:broadcast", "label": "Enviar Comunicados Push", "group": "Comunicaciones"},
+]
+
 ROLE_PERMISSIONS: dict[str, set[str]] = {
-    "super_admin": {
-        "dashboard:view",
-        "dashboard:all_dependencies",
-        "personal:view",
-        "personal:create",
-        "personal:update",
-        "personal:delete",
-        "personal:bulk_import",
-        "pase_lista:update",
-        "estatus:manage",
-        "dependencias:view",
-        "dependencias:manage",
-        "users:view",
-        "users:manage",
-        "activities:view",
-        "activities:configure",
-        "automations:view",
-        "automations:manage",
-        "automations:run",
-        "settings:system_manage",
-        "notifications:broadcast",
-    },
+    "super_admin": {p["code"] for p in ALL_PERMISSIONS_CATALOG} | {"dashboard:all_dependencies"},
     "comandante": {
         "dashboard:view",
         "dashboard:sub_dependencies",
@@ -78,6 +99,17 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "personal:bulk_import",
         "pase_lista:update",
         "estatus:manage",
+        "boletas:view",
+        "boletas:create",
+        "boletas:approve",
+        "guardias:view",
+        "guardias:manage",
+        "orden_dia:view",
+        "orden_dia:manage",
+        "media:view",
+        "media:create",
+        "organizacion:view",
+        "organizacion:manage",
         "dependencias:view",
         "users:view",
         "activities:view",
@@ -95,6 +127,16 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "personal:bulk_import",
         "pase_lista:update",
         "estatus:manage",
+        "boletas:view",
+        "boletas:create",
+        "boletas:approve",
+        "guardias:view",
+        "guardias:manage",
+        "orden_dia:view",
+        "orden_dia:manage",
+        "media:view",
+        "media:create",
+        "organizacion:view",
         "dependencias:view",
         "users:view",
         "activities:view",
@@ -105,12 +147,24 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "dashboard:view",
         "personal:view",
         "pase_lista:update",
+        "boletas:view",
+        "boletas:create",
+        "guardias:view",
+        "orden_dia:view",
+        "media:view",
+        "media:create",
+        "organizacion:view",
         "dependencias:view",
         "activities:view_own",
     },
     "consulta": {
         "dashboard:view",
         "personal:view",
+        "boletas:view",
+        "guardias:view",
+        "orden_dia:view",
+        "media:view",
+        "organizacion:view",
         "dependencias:view",
         "activities:view_own",
     },
@@ -118,12 +172,8 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
 
 DEFAULT_WIDGETS_VISIBLES = {
     "kpis": True,
-    "chart3d_matrix": True,
-    "chart3d_seniority": True,
     "chart_trends": True,
-    "advanced_stats": True,
     "alerts": True,
-    "recent_activity": True,
     "status_cards": True,
 }
 
@@ -133,5 +183,6 @@ DEFAULT_PUSH_EVENTOS = {
     "baja_disponibilidad": True,
     "cambios_estatus": False,
     "parte_diario": True,
+    "cumpleanos": True,
     "seguridad": True,
 }

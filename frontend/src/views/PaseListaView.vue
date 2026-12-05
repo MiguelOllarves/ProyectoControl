@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { AlertTriangle, Search } from 'lucide-vue-next'
 import { usePersonalStore } from '@/stores/personal'
 import { usePreferencesStore } from '@/stores/preferences'
@@ -8,6 +8,7 @@ import { usePermissions } from '@/composables/usePermissions'
 import { extractApiError } from '@/services/api'
 import type { PersonalRecord } from '@/types'
 import SkeletonLoader from '@/components/common/SkeletonLoader.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 
 const store = usePersonalStore()
 const prefs = usePreferencesStore()
@@ -16,11 +17,20 @@ const { can } = usePermissions()
 
 const search = ref('')
 const filterDep = ref('')
+const filterDepto = ref('')
+const filterTipo = ref('')
 const filterStatus = ref('')
 const onlyOverdue = ref(false)
+const page = ref(1)
+const pageSize = ref(20)
 const savingRow = ref<string | null>(null)
 
 const canEditLista = computed(() => can('pase_lista:update'))
+
+function isAvailableStatus(s: string): boolean {
+  const low = (s || '').toLowerCase()
+  return low === 'disponible' || low === 'presente / activo'
+}
 
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -29,10 +39,22 @@ const filtered = computed(() => {
       return false
     }
     if (filterDep.value && p.dependencia_id !== filterDep.value) return false
+    if (filterDepto.value && p.departamento_id !== filterDepto.value) return false
+    if (filterTipo.value && p.tipo_personal !== filterTipo.value) return false
     if (filterStatus.value && p.estatus_actual !== filterStatus.value) return false
     if (onlyOverdue.value && !p.vencido) return false
     return true
   })
+})
+
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize.value)))
+const paginated = computed(() => {
+  const start = (page.value - 1) * pageSize.value
+  return filtered.value.slice(start, start + pageSize.value)
+})
+
+watch([search, filterDep, filterDepto, filterTipo, filterStatus, onlyOverdue, pageSize], () => {
+  page.value = 1
 })
 
 const rowPadding = computed(() => {
@@ -93,6 +115,17 @@ onMounted(async () => {
           />
         </div>
 
+        <select v-model="filterTipo" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
+          <option value="">Militar / Civil</option>
+          <option value="militar">Solo Militar</option>
+          <option value="no_militar">Solo No Militar</option>
+        </select>
+
+        <select v-model="filterDepto" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
+          <option value="">Todos los deptos</option>
+          <option v-for="dp in store.departamentos" :key="dp.id" :value="dp.id">{{ dp.siglas }} — {{ dp.nombre }}</option>
+        </select>
+
         <select v-model="filterDep" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
           <option value="">Todas las dependencias</option>
           <option v-for="d in store.dependencias" :key="d.id" :value="d.id">{{ d.siglas }} — {{ d.nombre }}</option>
@@ -125,20 +158,23 @@ onMounted(async () => {
               <th class="px-3 py-3">Grado</th>
               <th class="px-3 py-3">Apellidos y Nombres</th>
               <th class="px-3 py-3">Cédula</th>
-              <th class="px-3 py-3">Dep.</th>
+              <th class="px-3 py-3">Depto / Dep.</th>
               <th class="px-3 py-3 w-48">Estatus</th>
               <th class="px-3 py-3 w-36">F. Salida</th>
               <th class="px-3 py-3 w-36">F. Llegada</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
+            <tr v-if="!paginated.length">
+              <td colspan="8" class="px-6 py-10 text-center text-slate-400">Sin registros para mostrar.</td>
+            </tr>
             <tr
-              v-for="(p, idx) in filtered"
+              v-for="(p, idx) in paginated"
               :key="p.id"
               class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition"
               :class="p.vencido ? 'bg-rose-500/5' : ''"
             >
-              <td class="px-3 text-center text-slate-400 font-mono" :class="rowPadding">{{ idx + 1 }}</td>
+              <td class="px-3 text-center text-slate-400 font-mono" :class="rowPadding">{{ (page - 1) * pageSize + idx + 1 }}</td>
               <td class="px-3 font-bold whitespace-nowrap" :class="rowPadding">{{ p.grado }}</td>
               <td class="px-3 whitespace-nowrap" :class="rowPadding">
                 <div class="flex items-center gap-2">
@@ -152,7 +188,7 @@ onMounted(async () => {
                 </div>
               </td>
               <td class="px-3 font-mono text-slate-500" :class="rowPadding">{{ p.cedula }}</td>
-              <td class="px-3 text-xs font-semibold text-slate-500" :class="rowPadding">{{ p.dependencia_siglas }}</td>
+              <td class="px-3 text-xs font-semibold text-slate-500" :class="rowPadding">{{ p.departamento_nombre || p.dependencia_siglas }}</td>
               <td class="px-3" :class="rowPadding">
                 <select
                   :value="p.estatus_actual"
@@ -172,7 +208,7 @@ onMounted(async () => {
                 <input
                   type="date"
                   :value="p.fecha_salida || ''"
-                  :disabled="!canEditLista || p.estatus_actual === 'Disponible' || savingRow === p.id"
+                  :disabled="!canEditLista || isAvailableStatus(p.estatus_actual) || savingRow === p.id"
                   class="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-xs disabled:opacity-40"
                   @change="onChangeFecha(p, 'fecha_salida', ($event.target as HTMLInputElement).value)"
                 />
@@ -182,7 +218,7 @@ onMounted(async () => {
                   type="date"
                   :value="p.fecha_llegada || ''"
                   :min="p.fecha_salida || undefined"
-                  :disabled="!canEditLista || p.estatus_actual === 'Disponible' || savingRow === p.id"
+                  :disabled="!canEditLista || isAvailableStatus(p.estatus_actual) || savingRow === p.id"
                   class="w-full px-2 py-1 rounded-lg border text-xs bg-transparent disabled:opacity-40"
                   :class="p.vencido ? 'border-rose-500 text-rose-500 font-bold' : 'border-slate-200 dark:border-slate-700'"
                   @change="onChangeFecha(p, 'fecha_llegada', ($event.target as HTMLInputElement).value)"
@@ -192,6 +228,14 @@ onMounted(async () => {
           </tbody>
         </table>
       </div>
+      <PaginationBar
+        :page="page"
+        :total-pages="totalPages"
+        :total="filtered.length"
+        :page-size="pageSize"
+        @update:page="(p) => (page = p)"
+        @update:page-size="(s) => (pageSize = s)"
+      />
     </div>
   </div>
 </template>

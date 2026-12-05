@@ -1,15 +1,17 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_client_ip, get_current_user, require_permission, serialize_profile
 from app.core.constants import DEFAULT_PUSH_EVENTOS, DEFAULT_WIDGETS_VISIBLES, ROLE_LABELS, ROLE_PERMISSIONS
 from app.core.database import get_db
-from app.core.exceptions import bad_request, not_found
-from app.models.entities import Dependencia, Profile, SystemSetting, UserPreference
+from app.core.exceptions import bad_request, conflict, not_found
+from app.core.security import hash_password
+from app.models.entities import Departamento, Dependencia, Profile, SystemSetting, UserPreference
 from app.schemas.domain import (
+    AdminUserCreateRequest,
     AdminUserUpdateRequest,
     ProfileOut,
     SystemSettingUpdate,
@@ -133,10 +135,78 @@ async def list_users(
 ):
     accessible = await get_accessible_dependencia_ids(db, user)
     stmt = select(Profile).order_by(Profile.role, Profile.apellidos_nombres)
+    if user.direccion_id:
+        stmt = stmt.where(Profile.direccion_id == user.direccion_id)
     if user.role != "super_admin":
         stmt = stmt.where(Profile.dependencia_id.in_(accessible))
     users = (await db.execute(stmt)).scalars().all()
     return [await serialize_profile(db, u) for u in users]
+
+
+@router.post("/users", response_model=ProfileOut, status_code=status.HTTP_201_CREATED)
+async def admin_create_user(
+    payload: AdminUserCreateRequest,
+    request: Request,
+    user: Profile = Depends(require_permission("users:manage")),
+    db: AsyncSession = Depends(get_db),
+):
+    email = payload.email.lower().strip()
+    dup = (await db.execute(select(Profile).where(Profile.email == email))).scalar_one_or_none()
+    if dup:
+        raise conflict("Ya existe un usuario con ese correo electrónico")
+
+    dep_id = payload.dependencia_id or user.dependencia_id
+    if dep_id:
+        dep = (
+            await db.execute(
+                select(Dependencia).where(Dependencia.id == dep_id, Dependencia.direccion_id == user.direccion_id)
+            )
+        ).scalar_one_or_none()
+        if not dep:
+            raise bad_request("La dependencia no pertenece a tu Dirección")
+
+    if payload.departamento_id:
+        depto = (
+            await db.execute(
+                select(Departamento).where(
+                    Departamento.id == payload.departamento_id, Departamento.direccion_id == user.direccion_id
+                )
+            )
+        ).scalar_one_or_none()
+        if not depto:
+            raise bad_request("El departamento no pertenece a tu Dirección")
+
+    new_user = Profile(
+        email=email,
+        password_hash=hash_password(payload.password),
+        cedula=payload.cedula,
+        apellidos_nombres=payload.apellidos_nombres,
+        grado=payload.grado.strip().upper() if payload.grado else None,
+        cargo=payload.cargo,
+        role=payload.role,
+        direccion_id=user.direccion_id,
+        dependencia_id=dep_id,
+        departamento_id=payload.departamento_id,
+        custom_permissions=payload.custom_permissions,
+        activo=True,
+    )
+    db.add(new_user)
+    await db.flush()
+    db.add(UserPreference(user_id=new_user.id, widgets_visibles=dict(DEFAULT_WIDGETS_VISIBLES), push_eventos=dict(DEFAULT_PUSH_EVENTOS)))
+
+    await log_activity(
+        db,
+        modulo="settings_update",
+        accion="create_user",
+        entidad="profile",
+        entidad_id=new_user.id,
+        descripcion=f"Usuario operativo creado en la Dirección: {new_user.apellidos_nombres} ({new_user.role})",
+        actor=user,
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    await db.refresh(new_user)
+    return await serialize_profile(db, new_user)
 
 
 @router.put("/users/{target_user_id}", response_model=ProfileOut)
@@ -147,18 +217,27 @@ async def admin_update_user(
     user: Profile = Depends(require_permission("users:manage")),
     db: AsyncSession = Depends(get_db),
 ):
-    target = (await db.execute(select(Profile).where(Profile.id == target_user_id))).scalar_one_or_none()
+    stmt = select(Profile).where(Profile.id == target_user_id)
+    if user.direccion_id:
+        stmt = stmt.where(Profile.direccion_id == user.direccion_id)
+    target = (await db.execute(stmt)).scalar_one_or_none()
     if not target:
-        raise not_found("Usuario no encontrado")
+        raise not_found("Usuario no encontrado en tu Dirección")
 
     updates = payload.model_dump(exclude_unset=True)
     if target.id == user.id and updates.get("activo") is False:
         raise bad_request("No puedes desactivar tu propia cuenta administradora")
 
     if "dependencia_id" in updates and updates["dependencia_id"]:
-        dep = (await db.execute(select(Dependencia).where(Dependencia.id == updates["dependencia_id"]))).scalar_one_or_none()
+        dep = (
+            await db.execute(
+                select(Dependencia).where(
+                    Dependencia.id == updates["dependencia_id"], Dependencia.direccion_id == user.direccion_id
+                )
+            )
+        ).scalar_one_or_none()
         if not dep:
-            raise bad_request("La dependencia especificada no existe")
+            raise bad_request("La dependencia especificada no pertenece a tu Dirección")
 
     for k, v in updates.items():
         setattr(target, k, v)
@@ -169,7 +248,7 @@ async def admin_update_user(
         accion="update_user_role",
         entidad="profile",
         entidad_id=target.id,
-        descripcion=f"Rol/acceso actualizado para {target.apellidos_nombres}: rol={target.role}, activo={target.activo}",
+        descripcion=f"Rol/permisos actualizados para {target.apellidos_nombres}: rol={target.role}, activo={target.activo}",
         actor=user,
         dependencia_id=target.dependencia_id,
         metadata=updates,

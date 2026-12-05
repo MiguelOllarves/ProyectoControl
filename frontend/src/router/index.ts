@@ -14,7 +14,7 @@ const router = createRouter({
       path: '/register',
       name: 'register',
       component: () => import('@/views/auth/RegisterView.vue'),
-      meta: { guestOnly: true, title: 'Registro de Usuario' },
+      meta: { guestOnly: true, title: 'Registro de Dirección / Usuario' },
     },
     {
       path: '/forgot-password',
@@ -43,6 +43,36 @@ const router = createRouter({
       name: 'gestion',
       component: () => import('@/views/GestionPersonalView.vue'),
       meta: { requiresAuth: true, permission: 'personal:view', title: 'Gestión de Personal' },
+    },
+    {
+      path: '/boletas',
+      name: 'boletas',
+      component: () => import('@/views/BoletasView.vue'),
+      meta: { requiresAuth: true, permission: 'boletas:view', title: 'Boletas de Permiso' },
+    },
+    {
+      path: '/guardias',
+      name: 'guardias',
+      component: () => import('@/views/RolesGuardiaView.vue'),
+      meta: { requiresAuth: true, permission: 'guardias:view', title: 'Roles de Guardia' },
+    },
+    {
+      path: '/orden-dia',
+      name: 'orden-dia',
+      component: () => import('@/views/OrdenDiaView.vue'),
+      meta: { requiresAuth: true, permission: 'orden_dia:view', title: 'Orden del Día' },
+    },
+    {
+      path: '/comunicaciones',
+      name: 'comunicaciones',
+      component: () => import('@/views/MediaCenterView.vue'),
+      meta: { requiresAuth: true, permission: 'media:view', title: 'Cumpleaños y Esquelas' },
+    },
+    {
+      path: '/organizacion',
+      name: 'organizacion',
+      component: () => import('@/views/OrganizacionView.vue'),
+      meta: { requiresAuth: true, permission: 'organizacion:view', title: 'Organización y Permisos' },
     },
     {
       path: '/dependencias',
@@ -101,7 +131,7 @@ router.beforeEach(async (to) => {
     return { name: 'dashboard' }
   }
 
-  document.title = `${(to.meta.title as string) || 'Inicio'} · Sistema Parte Numérico`
+  document.title = `${(to.meta.title as string) || 'Inicio'} · ProyectoControl`
   return true
 })
 

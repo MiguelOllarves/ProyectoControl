@@ -38,6 +38,7 @@ async def log_activity(
         return None
 
     entry = AuditLog(
+        direccion_id=actor.direccion_id if actor else None,
         actor_id=actor.id if actor else None,
         actor_nombre=actor.apellidos_nombres if actor else "Sistema Automático",
         actor_role=actor.role if actor else "sistema",

@@ -5,8 +5,13 @@ import {
   Activity,
   Bot,
   Building2,
+  Cake,
+  CalendarDays,
   ChevronDown,
   ClipboardCheck,
+  FileCheck2,
+  FileText,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -40,6 +45,11 @@ const navItems = computed(() => {
     { label: 'Panel de Control', to: '/dashboard', icon: LayoutDashboard, show: can('dashboard:view') },
     { label: 'Pase de Lista', to: '/pase-lista', icon: ClipboardCheck, show: can('personal:view') },
     { label: 'Personal', to: '/gestion', icon: Users, show: can('personal:view') },
+    { label: 'Boletas de Permiso', to: '/boletas', icon: FileText, show: can('boletas:view') },
+    { label: 'Roles de Guardia', to: '/guardias', icon: CalendarDays, show: can('guardias:view') },
+    { label: 'Orden del Día', to: '/orden-dia', icon: FileCheck2, show: can('orden_dia:view') },
+    { label: 'Cumpleaños y Esquelas', to: '/comunicaciones', icon: Cake, show: can('media:view') },
+    { label: 'Organización', to: '/organizacion', icon: Landmark, show: can('organizacion:view') },
     { label: 'Dependencias', to: '/dependencias', icon: Building2, show: can('dependencias:view') },
     { label: 'Automatización', to: '/automatizaciones', icon: Bot, show: can('automations:view') },
     { label: 'Actividades', to: '/actividades', icon: Activity, show: true },
@@ -72,7 +82,7 @@ function handleLogout() {
           <Shield class="w-5 h-5" />
         </div>
         <div class="min-w-0">
-          <p class="font-extrabold text-sm tracking-tight truncate">Parte Numérico</p>
+          <p class="font-extrabold text-sm tracking-tight truncate">ProyectoControl</p>
           <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
             Control Operativo
           </p>
@@ -80,16 +90,17 @@ function handleLogout() {
       </div>
 
       <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800/80">
-        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 space-y-1.5">
-          <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-500">Dependencia Activa</p>
-          <p class="text-xs font-bold truncate">{{ auth.user?.dependencia_nombre || 'Sin asignar' }}</p>
-          <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border" :class="roleBadge.badgeClass">
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 space-y-1">
+          <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-500">Dirección Activa</p>
+          <p class="text-xs font-bold truncate">{{ auth.user?.direccion_nombre || auth.user?.dependencia_nombre || 'Sin asignar' }}</p>
+          <p v-if="auth.user?.departamento_nombre" class="text-[10px] text-slate-500 truncate">{{ auth.user.departamento_nombre }}</p>
+          <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border mt-0.5" :class="roleBadge.badgeClass">
             {{ roleBadge.label }}
           </span>
         </div>
       </div>
 
-      <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+      <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-1">
         <RouterLink
           v-for="item in navItems"
           :key="item.to"
@@ -115,7 +126,7 @@ function handleLogout() {
           <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
             <div class="flex items-center gap-2.5">
               <Shield class="w-6 h-6 text-emerald-500" />
-              <span class="font-bold">Parte Numérico</span>
+              <span class="font-bold">ProyectoControl</span>
             </div>
             <button type="button" class="p-1.5 rounded-lg text-slate-400" @click="mobileDrawer = false">
               <X class="w-5 h-5" />
@@ -152,9 +163,9 @@ function handleLogout() {
             <Menu class="w-5 h-5" />
           </button>
           <div class="min-w-0">
-            <h1 class="font-bold text-base sm:text-lg truncate">{{ route.meta.title || 'Sistema Parte Numérico' }}</h1>
+            <h1 class="font-bold text-base sm:text-lg truncate">{{ route.meta.title || 'ProyectoControl' }}</h1>
             <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block truncate">
-              {{ auth.user?.dependencia_siglas || 'UNIDAD' }} · {{ roleBadge.scopeDescription }}
+              {{ auth.user?.direccion_siglas || auth.user?.dependencia_siglas || 'UNIDAD' }} · {{ roleBadge.scopeDescription }}
             </p>
           </div>
         </div>

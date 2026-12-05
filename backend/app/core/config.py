@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     AUTO_SEED_DEMO_DATA: bool = True
     TIMEZONE: str = "America/Caracas"
     CRON_SECRET: str = ""
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    SUPABASE_STORAGE_BUCKET: str = "personal-media"
 
     @property
     def is_vercel(self) -> bool:

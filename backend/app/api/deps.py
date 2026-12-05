@@ -44,8 +44,8 @@ async def get_current_user(
 
 def require_permission(permission: str) -> Callable:
     async def _checker(user: Profile = Depends(get_current_user)) -> Profile:
-        if not has_permission(user.role, permission):
-            raise forbidden(f"Permiso insuficiente ({permission}) para el rol '{user.role}'")
+        if not has_permission(user.role, permission, user.custom_permissions or []):
+            raise forbidden(f"Permiso insuficiente ({permission}) para tu perfil")
         return user
 
     return _checker
@@ -53,7 +53,8 @@ def require_permission(permission: str) -> Callable:
 
 def require_any_permission(*permissions: str) -> Callable:
     async def _checker(user: Profile = Depends(get_current_user)) -> Profile:
-        if not any(has_permission(user.role, p) for p in permissions):
+        custom = user.custom_permissions or []
+        if not any(has_permission(user.role, p, custom) for p in permissions):
             raise forbidden("No posees los permisos requeridos para esta operación")
         return user
 
@@ -62,6 +63,7 @@ def require_any_permission(*permissions: str) -> Callable:
 
 async def serialize_profile(db: AsyncSession, user: Profile) -> ProfileOut:
     accessible = await get_accessible_dependencia_ids(db, user)
+    custom = list(user.custom_permissions or [])
     return ProfileOut(
         id=user.id,
         email=user.email,
@@ -73,13 +75,19 @@ async def serialize_profile(db: AsyncSession, user: Profile) -> ProfileOut:
         avatar_url=user.avatar_url,
         role=user.role,
         role_label=ROLE_LABELS.get(user.role, user.role),
+        direccion_id=user.direccion_id,
+        direccion_nombre=user.direccion.nombre if user.direccion else None,
+        direccion_siglas=user.direccion.siglas if user.direccion else None,
         dependencia_id=user.dependencia_id,
         dependencia_nombre=user.dependencia.nombre if user.dependencia else None,
         dependencia_siglas=user.dependencia.siglas if user.dependencia else None,
+        departamento_id=user.departamento_id,
+        departamento_nombre=user.departamento.nombre if user.departamento else None,
+        custom_permissions=custom,
         activo=user.activo,
         ultimo_acceso=user.ultimo_acceso,
         created_at=user.created_at,
-        permissions=get_permissions_for_role(user.role),
+        permissions=get_permissions_for_role(user.role, custom),
         accessible_dependencias=accessible,
     )
 

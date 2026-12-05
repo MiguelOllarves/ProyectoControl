@@ -35,7 +35,13 @@ def verify_password(password: str, stored_hash: str | None) -> bool:
         return False
 
 
-def create_access_token(user_id: str, email: str, role: str, dependencia_id: str | None) -> tuple[str, int]:
+def create_access_token(
+    user_id: str,
+    email: str,
+    role: str,
+    dependencia_id: str | None,
+    direccion_id: str | None = None,
+) -> tuple[str, int]:
     settings = get_settings()
     expire_seconds = settings.JWT_EXPIRE_MINUTES * 60
     now = datetime.now(timezone.utc)
@@ -44,6 +50,7 @@ def create_access_token(user_id: str, email: str, role: str, dependencia_id: str
         "email": email,
         "role": role,
         "dependencia_id": dependencia_id,
+        "direccion_id": direccion_id,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(seconds=expire_seconds)).timestamp()),
         "iss": "parte-numerico-api",
@@ -72,12 +79,19 @@ def decode_access_token(token: str) -> dict[str, Any]:
     )
 
 
-def get_permissions_for_role(role: str) -> list[str]:
-    return sorted(ROLE_PERMISSIONS.get(role, set()))
+def get_permissions_for_role(role: str, custom_permissions: list[str] | None = None) -> list[str]:
+    base = set(ROLE_PERMISSIONS.get(role, set()))
+    if custom_permissions:
+        base.update(str(p) for p in custom_permissions if p)
+    return sorted(base)
 
 
-def has_permission(role: str, permission: str) -> bool:
-    return permission in ROLE_PERMISSIONS.get(role, set())
+def has_permission(role: str, permission: str, custom_permissions: list[str] | None = None) -> bool:
+    if permission in ROLE_PERMISSIONS.get(role, set()):
+        return True
+    if custom_permissions and permission in custom_permissions:
+        return True
+    return False
 
 
 def strip_accents(value: str) -> str:

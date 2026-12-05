@@ -230,3 +230,232 @@ async def test_analytics_3d_automations_push_profile_and_preferences(client: Asy
     assert pref.status_code == 200
     assert pref.json()["tema"] == "light"
     assert pref.json()["actividades_por_pagina"] == 50
+
+
+async def test_v1_multitenant_isolation_and_operational_modules(client: AsyncClient):
+    # 1. Crear una nueva Dirección completamente aislada (Multi-Tenant Real)
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "admin.inteligencia@ejercito.mil.ve",
+            "password": "Password123!",
+            "apellidos_nombres": "GOMEZ RAMIREZ PEDRO",
+            "cedula": "14111222",
+            "grado": "CNEL",
+            "cargo": "Director de Inteligencia",
+            "crear_nueva_direccion": True,
+            "nueva_direccion_nombre": "Dirección de Inteligencia Militar",
+            "nueva_direccion_siglas": "DIM-EB",
+            "nueva_direccion_guarnicion": "Fuerte Tiuna",
+        },
+    )
+    assert reg.status_code == 201, reg.text
+    t2 = reg.json()
+    assert t2["user"]["role"] == "super_admin"
+    assert t2["user"]["direccion_siglas"] == "DIM-EB"
+    h2 = {"Authorization": f"Bearer {t2['access_token']}"}
+
+    # Entorno nuevo debe iniciar completamente vacío (sin ver los 96 efectivos de DTIC)
+    p2 = (await client.get("/api/v1/personal/paginated", headers=h2)).json()
+    assert p2["total"] == 0
+    assert len((await client.get("/api/v1/organizacion/departamentos", headers=h2)).json()["items"]) == 0
+    assert len((await client.get("/api/v1/boletas", headers=h2)).json()["items"]) == 0
+    dash2 = (await client.get("/api/v1/dashboard/analytics", headers=h2)).json()
+    assert dash2["kpis"]["total_efectivos"] == 0
+
+    # 2. Configurar Dirección, Departamento y Cargo (Niveles 1, 2, 3)
+    dir_upd = await client.put(
+        "/api/v1/organizacion/direccion",
+        headers=h2,
+        json={
+            "director_grado": "CNEL",
+            "director_nombre": "GOMEZ RAMIREZ PEDRO",
+            "director_cargo": "Director de Inteligencia Militar",
+            "subdirector_grado": "TCNEL",
+            "subdirector_nombre": "SANCHEZ LUIS",
+            "jefe_personal_grado": "MY",
+            "jefe_personal_nombre": "TORRES ANA",
+        },
+    )
+    assert dir_upd.status_code == 200, dir_upd.text
+
+    depto_res = await client.post(
+        "/api/v1/organizacion/departamentos",
+        headers=h2,
+        json={
+            "codigo": "GT-PERS",
+            "nombre": "Grupo de Trabajo de Personal",
+            "siglas": "GTP",
+            "jefe_grado": "MY",
+            "jefe_nombre": "TORRES ANA",
+        },
+    )
+    assert depto_res.status_code == 201, depto_res.text
+    depto_id = depto_res.json()["id"]
+
+    cargo_res = await client.post(
+        "/api/v1/organizacion/cargos",
+        headers=h2,
+        json={
+            "departamento_id": depto_id,
+            "nombre": "Analista de Personal",
+            "es_jefatura": False,
+            "nivel_mando": 3,
+            "aplica_a": "ambos",
+        },
+    )
+    assert cargo_res.status_code == 201, cargo_res.text
+    cargo_id = cargo_res.json()["id"]
+
+    # 3. Registrar Personal Militar y No Militar con datos completos (nacimiento, foto, dirección, teléfono)
+    today = date.today()
+    mil_res = await client.post(
+        "/api/v1/personal",
+        headers=h2,
+        json={
+            "cedula": "19555444",
+            "apellidos_nombres": "SILVA CASTRO MIGUEL",
+            "tipo_personal": "militar",
+            "categoria": "Oficiales Subalternos",
+            "grado": "CAP",
+            "arma_servicio": "Comunicaciones",
+            "antiguedad": 2017,
+            "fecha_nacimiento": date(1992, today.month, today.day).isoformat(),
+            "direccion_habitacion": "Fuerte Tiuna, Edif. A, Apto 4B",
+            "telefono": "0414-5551234",
+            "departamento_id": depto_id,
+            "cargo_id": cargo_id,
+        },
+    )
+    assert mil_res.status_code == 201, mil_res.text
+    mil_id = mil_res.json()["id"]
+
+    civ_res = await client.post(
+        "/api/v1/personal",
+        headers=h2,
+        json={
+            "cedula": "20666777",
+            "apellidos_nombres": "MARQUEZ LOPEZ ELENA",
+            "tipo_personal": "no_militar",
+            "categoria": "Personal Civil",
+            "grado": "CIVIL",
+            "clasificacion_civil": "Profesional Universitario",
+            "fecha_nacimiento": "1990-05-15",
+            "direccion_habitacion": "Caracas, El Valle",
+            "telefono": "0424-9990000",
+            "departamento_id": depto_id,
+            "cargo_id": cargo_id,
+        },
+    )
+    assert civ_res.status_code == 201, civ_res.text
+    civ_id = civ_res.json()["id"]
+
+    # Paginación y filtro por tipo_personal
+    pag_civ = (await client.get("/api/v1/personal/paginated?tipo_personal=no_militar&page=1&page_size=10", headers=h2)).json()
+    assert pag_civ["total"] == 1
+    assert pag_civ["items"][0]["tipo_personal"] == "no_militar"
+
+    # 4. Módulo B: Emitir Boleta de Permiso (del 10 al 12 del mes actual) y validar cadena de mando
+    boleta_start = date(today.year, today.month, 10)
+    boleta_end = date(today.year, today.month, 12)
+    bol_res = await client.post(
+        "/api/v1/boletas",
+        headers=h2,
+        json={
+            "personal_id": mil_id,
+            "tipo_permiso": "EXTRAORDINARIO",
+            "fecha_inicio": f"{boleta_start.isoformat()}T18:00:00",
+            "fecha_fin": f"{boleta_end.isoformat()}T18:00:00",
+            "dias_solicitados": 3,
+            "direccion_permiso": "Fuerte Tiuna, Edif. A",
+            "telefono_contacto": "0414-5551234",
+            "estado": "aprobado",
+            "sincronizar_estatus": True,
+        },
+    )
+    assert bol_res.status_code == 201, bol_res.text
+    bol = bol_res.json()
+    assert bol["correlativo"] == 1
+    assert len(bol["cadena_mando"]) >= 2
+
+    # 5. Módulo C: Puestos de Servicio (Diurno + Nocturno), Conflicto de Guardia (409) y Auto-rotación
+    p_diurno = (
+        await client.post(
+            "/api/v1/guardias/puestos",
+            headers=h2,
+            json={"nombre": "Oficial de Día", "tipo_turno": "diurno", "area_agrupacion": "Servicio Diurno", "consignas": "Relevo 09:00 Hrs"},
+        )
+    ).json()
+    p_noct = (
+        await client.post(
+            "/api/v1/guardias/puestos",
+            headers=h2,
+            json={"nombre": "Ronda Servidores", "tipo_turno": "nocturno", "area_agrupacion": "Área de Servidores", "sub_turno": "1er. Turno ronda"},
+        )
+    ).json()
+
+    rol_d = (
+        await client.post(
+            "/api/v1/guardias/roles",
+            headers=h2,
+            json={"puesto_id": p_diurno["id"], "mes": today.month, "anio": today.year, "estado": "activo"},
+        )
+    ).json()
+    rol_n = (
+        await client.post(
+            "/api/v1/guardias/roles",
+            headers=h2,
+            json={"puesto_id": p_noct["id"], "mes": today.month, "anio": today.year, "estado": "activo"},
+        )
+    ).json()
+
+    # Intentar asignar guardia al militar el día 11 (cubierto por boleta 10..12) debe dar 409 Conflict!
+    conflict_try = await client.post(
+        f"/api/v1/guardias/roles/{rol_d['id']}/toggle",
+        headers=h2,
+        json={"personal_id": mil_id, "dia": 11},
+    )
+    assert conflict_try.status_code == 409
+
+    # Asignar día 15 diurno y día 14 nocturno
+    ok_d = await client.post(f"/api/v1/guardias/roles/{rol_d['id']}/toggle", headers=h2, json={"personal_id": mil_id, "dia": 15})
+    assert ok_d.status_code == 200 and ok_d.json()["assigned"] is True
+    ok_n = await client.post(f"/api/v1/guardias/roles/{rol_n['id']}/toggle", headers=h2, json={"personal_id": civ_id, "dia": 14})
+    assert ok_n.status_code == 200 and ok_n.json()["assigned"] is True
+
+    # 6. Módulo D: Transcripciones + Generación automática de Orden del Día (para el día 14 -> diurno día 15, nocturno día 14)
+    await client.post(
+        "/api/v1/ordenes-dia/transcripciones",
+        headers=h2,
+        json={"tipo": "pensamiento_libertador", "titulo": "Moral y Luces", "contenido": "Moral y luces son nuestras primeras necesidades.", "autor": "Simón Bolívar"},
+    )
+    orden_res = await client.post(
+        "/api/v1/ordenes-dia/generar",
+        headers=h2,
+        json={"fecha": date(today.year, today.month, 14).isoformat()},
+    )
+    assert orden_res.status_code == 201, orden_res.text
+    orden = orden_res.json()
+    assert len(orden["servicio_diurno"]) == 1
+    assert orden["servicio_diurno"][0]["servicio"] == "Oficial de Día"
+    assert len(orden["servicio_nocturno"]) == 1
+    assert orden["servicio_nocturno"][0]["area"] == "Área de Servidores"
+
+    # 7. Módulo E: Cumpleaños de hoy + Generación de texto IA (fallback institucional)
+    bday = (await client.get("/api/v1/media/cumpleanos?rango=hoy", headers=h2)).json()
+    assert bday["total"] == 1
+    assert bday["items"][0]["id"] == mil_id
+
+    ia_res = await client.post(
+        "/api/v1/media/generar-texto-ia",
+        headers=h2,
+        json={"tipo": "cumpleanos", "personal_id": mil_id},
+    )
+    assert ia_res.status_code == 200
+    assert len(ia_res.json()["texto"]) > 20
+
+    # 8. Confirmar aislamiento: Admin de DTIC NO ve la boleta ni personal de DIM-EB
+    dtic = await _login(client, "admin@partenumerico.mil.ve", "Admin1234!")
+    h1 = {"Authorization": f"Bearer {dtic['access_token']}"}
+    dtic_boletas = (await client.get("/api/v1/boletas", headers=h1)).json()
+    assert dtic_boletas["total"] == 0

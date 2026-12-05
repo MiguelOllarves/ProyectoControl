@@ -94,8 +94,10 @@ async def build_dashboard_analytics(
     today = date.today()
     soon_limit = today + timedelta(days=2)
 
+    available_statuses = {e.nombre for e in estatus_rows if e.es_disponible} | {"Disponible", "Presente / Activo"}
+
     total = len(people)
-    disponibles = sum(1 for p in people if p.estatus_actual == "Disponible")
+    disponibles = sum(1 for p in people if p.estatus_actual in available_statuses)
     faltas = total - disponibles
     tasa_disp = round((disponibles / total) * 100, 2) if total else 0.0
     tasa_aus = round((faltas / total) * 100, 2) if total else 0.0
@@ -122,7 +124,7 @@ async def build_dashboard_analytics(
             p.categoria, {"Personal": 0, "Disponible": 0, "Falta": 0, "DetalleFaltas": {}}
         )
         cat_bucket["Personal"] += 1
-        if p.estatus_actual == "Disponible":
+        if p.estatus_actual in available_statuses:
             cat_bucket["Disponible"] += 1
         else:
             cat_bucket["Falta"] += 1
@@ -131,7 +133,7 @@ async def build_dashboard_analytics(
         if p.antiguedad is not None:
             antiguedades.append(int(p.antiguedad))
 
-        if p.estatus_actual != "Disponible" and p.fecha_salida and p.fecha_llegada:
+        if p.estatus_actual not in available_statuses and p.fecha_salida and p.fecha_llegada:
             diff_days = (p.fecha_llegada - p.fecha_salida).days
             if diff_days >= 0:
                 permit_durations.append(diff_days)
@@ -152,7 +154,7 @@ async def build_dashboard_analytics(
         }
         grouped_by_status[p.estatus_actual].append(item)
 
-        if p.estatus_actual != "Disponible" and p.fecha_llegada:
+        if p.estatus_actual not in available_statuses and p.fecha_llegada:
             days_left = (p.fecha_llegada - today).days
             if days_left < 0:
                 overdue_alerts.append({**item, "dias_vencido": abs(days_left)})
@@ -184,7 +186,7 @@ async def build_dashboard_analytics(
 
     # --- Estadísticas de Ausentismo y Concentración ---
     status_counter = Counter(p.estatus_actual for p in people)
-    faltas_counter = {k: v for k, v in status_counter.items() if k != "Disponible"}
+    faltas_counter = {k: v for k, v in status_counter.items() if k not in available_statuses}
     hhi_faltas = _herfindahl_index(list(faltas_counter.values()))
     shannon_estatus = _shannon_entropy(list(status_counter.values()))
 
@@ -193,7 +195,7 @@ async def build_dashboard_analytics(
     for dep in dep_rows:
         dep_people = [p for p in people if p.dependencia_id == dep.id]
         dep_total = len(dep_people)
-        dep_disp = sum(1 for p in dep_people if p.estatus_actual == "Disponible")
+        dep_disp = sum(1 for p in dep_people if p.estatus_actual in available_statuses)
         dep_faltas = dep_total - dep_disp
         pct = round((dep_disp / dep_total) * 100, 2) if dep_total else 0.0
         dep_stats.append(
