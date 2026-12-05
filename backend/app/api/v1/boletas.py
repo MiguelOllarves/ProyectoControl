@@ -109,13 +109,11 @@ async def create_boleta(
         raise bad_request("El miembro del personal no pertenece a tu Dirección")
 
     direccion = (await db.execute(select(Direccion).where(Direccion.id == dir_id))).scalar_one_or_none()
-    max_corr = int(
-        (
-            await db.execute(
-                select(func.coalesce(func.max(PermisoBoleta.correlativo), 0)).where(PermisoBoleta.direccion_id == dir_id)
-            )
-        ).scalar_one()
-    )
+    max_corr = (
+        await db.execute(
+            select(func.coalesce(func.max(PermisoBoleta.correlativo), 0)).where(PermisoBoleta.direccion_id == dir_id)
+        )
+    ).scalar_one()
 
     cadena = [c.model_dump() for c in payload.cadena_mando]
     if not cadena and direccion:

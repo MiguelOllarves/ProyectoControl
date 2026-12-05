@@ -354,13 +354,11 @@ async def generar_orden_dia(
             existing.observaciones = payload.observaciones
         orden = existing
     else:
-        max_corr = int(
-            (
-                await db.execute(
-                    select(func.coalesce(func.max(OrdenDia.correlativo), 0)).where(OrdenDia.direccion_id == dir_id)
-                )
-            ).scalar_one()
-        )
+        max_corr = (
+            await db.execute(
+                select(func.coalesce(func.max(OrdenDia.correlativo), 0)).where(OrdenDia.direccion_id == dir_id)
+            )
+        ).scalar_one()
         orden = OrdenDia(
             direccion_id=dir_id,
             correlativo=max_corr + 1,

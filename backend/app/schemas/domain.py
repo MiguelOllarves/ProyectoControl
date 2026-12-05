@@ -328,7 +328,7 @@ class PersonalBaseValidation(BaseModel):
     @field_validator("cedula")
     @classmethod
     def validate_cedula(cls, v: str) -> str:
-        clean = re.sub(r"[^0-9]", "", str(v).strip())
+        clean = re.sub(r"[^0-9]", "", v.strip())
         if not CEDULA_REGEX.match(clean):
             raise ValueError("La cédula debe tener entre 5 y 12 dígitos numéricos")
         return clean

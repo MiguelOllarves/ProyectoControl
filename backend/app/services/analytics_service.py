@@ -131,7 +131,7 @@ async def build_dashboard_analytics(
             cat_bucket["DetalleFaltas"][p.estatus_actual] = cat_bucket["DetalleFaltas"].get(p.estatus_actual, 0) + 1
 
         if p.antiguedad is not None:
-            antiguedades.append(int(p.antiguedad))
+            antiguedades.append(p.antiguedad)
 
         if p.estatus_actual not in available_statuses and p.fecha_salida and p.fecha_llegada:
             diff_days = (p.fecha_llegada - p.fecha_salida).days

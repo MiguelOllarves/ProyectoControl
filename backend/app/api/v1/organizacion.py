@@ -172,8 +172,8 @@ async def list_departamentos(
             jefe_grado=d.jefe_grado,
             jefe_nombre=d.jefe_nombre,
             activo=d.activo,
-            cargos_count=int(cargos_counts.get(d.id, 0)),
-            personal_count=int(pers_counts.get(d.id, 0)),
+            cargos_count=cargos_counts.get(d.id, 0),
+            personal_count=pers_counts.get(d.id, 0),
         )
         for d in sliced
     ]

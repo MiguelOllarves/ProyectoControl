@@ -82,7 +82,7 @@ def decode_access_token(token: str) -> dict[str, Any]:
 def get_permissions_for_role(role: str, custom_permissions: list[str] | None = None) -> list[str]:
     base = set(ROLE_PERMISSIONS.get(role, set()))
     if custom_permissions:
-        base.update(str(p) for p in custom_permissions if p)
+        base.update(p for p in custom_permissions if p)
     return sorted(base)
 
 

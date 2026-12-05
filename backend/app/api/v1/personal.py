@@ -293,7 +293,7 @@ async def create_personal(
         fecha_llegada=None if est.es_disponible else payload.fecha_llegada,
         observaciones=payload.observaciones,
         soporte_documental=payload.soporte_documental,
-        orden=int(max_ord) + 1,
+        orden=max_ord + 1,
         created_by=user.id,
         updated_by=user.id,
     )
@@ -337,7 +337,7 @@ async def bulk_import_personal(
     estatus_map = {e.nombre.lower(): e for e in estatus_rows}
     disp = next(e for e in estatus_rows if e.es_disponible)
 
-    current_orden = int((await db.execute(select(func.coalesce(func.max(Personal.orden), 0)))).scalar_one())
+    current_orden = (await db.execute(select(func.coalesce(func.max(Personal.orden), 0)))).scalar_one()
     imported = 0
     skipped = 0
     errors: list[dict] = []

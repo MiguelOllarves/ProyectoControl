@@ -46,7 +46,7 @@ async def log_activity(
         modulo=modulo,
         accion=accion,
         entidad=entidad,
-        entidad_id=str(entidad_id) if entidad_id is not None else None,
+        entidad_id=entidad_id,
         descripcion=descripcion,
         metadata_json=metadata or {},
         ip_address=ip_address,

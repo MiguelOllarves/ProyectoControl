@@ -56,8 +56,8 @@ async def list_dependencias(
             nivel=d.nivel,
             descripcion=d.descripcion,
             activa=d.activa,
-            personal_count=int(pers_counts.get(d.id, 0)),
-            usuarios_count=int(user_counts.get(d.id, 0)),
+            personal_count=pers_counts.get(d.id, 0),
+            usuarios_count=user_counts.get(d.id, 0),
             created_at=d.created_at,
         )
         for d in deps
