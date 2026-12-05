@@ -58,7 +58,7 @@ async function handleSubmit() {
           <Shield class="w-8 h-8" />
         </div>
         <h1 class="text-2xl font-extrabold tracking-tight">Sistema Parte Numérico</h1>
-        <p class="text-xs text-slate-400">Acceso seguro por dependencia · PWA Analítica 3D</p>
+        <p class="text-xs text-slate-400">Acceso seguro por dependencia · Control Operativo</p>
       </div>
 
       <div v-if="route.query.expired" class="rounded-xl bg-amber-500/15 border border-amber-500/30 px-3.5 py-2.5 text-xs text-amber-300">

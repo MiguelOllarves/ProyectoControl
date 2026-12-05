@@ -5,48 +5,30 @@ import { useDashboardStore } from '@/stores/dashboard'
 import { usePersonalStore } from '@/stores/personal'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useNotificationsStore } from '@/stores/notifications'
-import { api, extractApiError } from '@/services/api'
-import type { AuditActivity } from '@/types'
+import { extractApiError } from '@/services/api'
 import { CATEGORIAS } from '@/utils/validators'
 import { exportPersonalToExcel } from '@/utils/exportExcel'
 import { printDashboardPDF } from '@/utils/exportPdf'
 import { formatDate } from '@/utils/formatters'
 import SkeletonLoader from '@/components/common/SkeletonLoader.vue'
 import StatsSummaryGrid from '@/components/dashboard/StatsSummaryGrid.vue'
-import Chart3DBarMatrix from '@/components/dashboard/Chart3DBarMatrix.vue'
-import Chart3DSeniority from '@/components/dashboard/Chart3DSeniority.vue'
 import ChartTrendAnalytics from '@/components/dashboard/ChartTrendAnalytics.vue'
 import AlertsPanel from '@/components/dashboard/AlertsPanel.vue'
-import ActivityFeed from '@/components/activities/ActivityFeed.vue'
 
 const dashStore = useDashboardStore()
 const personalStore = usePersonalStore()
 const prefsStore = usePreferencesStore()
 const notif = useNotificationsStore()
 
-const recentActivities = ref<AuditActivity[]>([])
-const loadingActivities = ref(false)
 const exporting = ref(false)
 
 const widgets = computed(() => prefsStore.prefs.widgets_visibles || {})
 
 async function refreshAll() {
   try {
-    await Promise.all([dashStore.fetchAnalytics(), loadRecent()])
+    await dashStore.fetchAnalytics()
   } catch (err) {
-    notif.pushToast(extractApiError(err, 'Error cargando analítica del dashboard'), 'error')
-  }
-}
-
-async function loadRecent() {
-  loadingActivities.value = true
-  try {
-    const { data } = await api.get<AuditActivity[]>('/activities', { params: { limit: 6 } })
-    recentActivities.value = data
-  } catch {
-    recentActivities.value = []
-  } finally {
-    loadingActivities.value = false
+    notif.pushToast(extractApiError(err, 'Error cargando el panel de control'), 'error')
   }
 }
 
@@ -175,10 +157,7 @@ onMounted(async () => {
     <!-- Esqueletos de Carga -->
     <template v-if="dashStore.loading && !dashStore.analytics">
       <SkeletonLoader variant="kpis" />
-      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <SkeletonLoader variant="chart" />
-        <SkeletonLoader variant="chart" />
-      </div>
+      <SkeletonLoader variant="chart" />
       <SkeletonLoader variant="table" :rows="5" />
     </template>
 
@@ -187,33 +166,11 @@ onMounted(async () => {
       <StatsSummaryGrid
         v-if="widgets.kpis !== false"
         :analytics="dashStore.analytics"
-        :show-advanced="widgets.advanced_stats !== false"
       />
 
       <AlertsPanel v-if="widgets.alerts !== false" :analytics="dashStore.analytics" />
 
-      <!-- Gráficos 3D Interactivos -->
-      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <Chart3DBarMatrix v-if="widgets.chart3d_matrix !== false" :analytics="dashStore.analytics" />
-        <Chart3DSeniority v-if="widgets.chart3d_seniority !== false" :analytics="dashStore.analytics" />
-      </div>
-
-      <!-- Tendencia + Actividades Recientes -->
-      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div class="xl:col-span-2">
-          <ChartTrendAnalytics v-if="widgets.chart_trends !== false" :analytics="dashStore.analytics" />
-        </div>
-        <div v-if="widgets.recent_activity !== false" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm flex flex-col">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-bold text-sm sm:text-base">Actividades Recientes</h3>
-            <RouterLink to="/actividades" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
-              Ver todo
-            </RouterLink>
-          </div>
-          <SkeletonLoader v-if="loadingActivities" variant="feed" :rows="4" />
-          <ActivityFeed v-else :items="recentActivities" compact />
-        </div>
-      </div>
+      <ChartTrendAnalytics v-if="widgets.chart_trends !== false" :analytics="dashStore.analytics" />
 
       <!-- Tabla Clásica del Parte Numérico -->
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">

@@ -30,7 +30,7 @@ const router = createRouter({
       path: '/dashboard',
       name: 'dashboard',
       component: () => import('@/views/DashboardView.vue'),
-      meta: { requiresAuth: true, permission: 'dashboard:view', title: 'Panel de Control 3D' },
+      meta: { requiresAuth: true, permission: 'dashboard:view', title: 'Panel de Control' },
     },
     {
       path: '/pase-lista',

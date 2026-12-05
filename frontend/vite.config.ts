@@ -19,7 +19,7 @@ export default defineConfig({
       manifest: {
         name: 'Sistema de Parte Numérico — Gestión Militar',
         short_name: 'Parte Numérico',
-        description: 'Control diario de estado de fuerza, pase de lista, analítica 3D y automatización por dependencias.',
+        description: 'Control diario de estado de fuerza, pase de lista y gestión operativa por dependencias.',
         theme_color: '#0f172a',
         background_color: '#0f172a',
         display: 'standalone',
@@ -35,8 +35,8 @@ export default defineConfig({
         ],
         shortcuts: [
           {
-            name: 'Panel de Control 3D',
-            short_name: 'Dashboard',
+            name: 'Panel de Control',
+            short_name: 'Panel',
             url: '/dashboard',
             icons: [{ src: '/icons/icon-192x192.png', sizes: '192x192' }],
           },
@@ -69,7 +69,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          echarts: ['echarts', 'echarts-gl'],
+          echarts: ['echarts'],
           xlsx: ['xlsx'],
           vue: ['vue', 'vue-router', 'pinia'],
         },

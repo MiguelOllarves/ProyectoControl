@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { BellRing, LayoutGrid, Palette, Save, ServerCog } from 'lucide-vue-next'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useNotificationsStore } from '@/stores/notifications'
@@ -8,6 +9,7 @@ import { api, extractApiError } from '@/services/api'
 import { isPushSupported, showLocalBrowserNotification, subscribeToWebPush, unsubscribeFromWebPush } from '@/services/push'
 import SkeletonLoader from '@/components/common/SkeletonLoader.vue'
 
+const route = useRoute()
 const prefsStore = usePreferencesStore()
 const notif = useNotificationsStore()
 const { can } = usePermissions()
@@ -31,12 +33,8 @@ const thresholds = reactive({
 
 const widgetLabels: Record<string, string> = {
   kpis: 'Tarjetas KPI principales',
-  chart3d_matrix: 'Gráfico 3D: Matriz Categoría × Estatus',
-  chart3d_seniority: 'Gráfico 3D: Grado × Antigüedad',
   chart_trends: 'Evolución histórica y pronóstico',
-  advanced_stats: 'Parámetros estadísticos avanzados (σ, percentiles, HHI, Z-Score)',
   alerts: 'Alertas de vencimientos y retornos',
-  recent_activity: 'Resumen de actividades recientes',
   status_cards: 'Tarjetas detalladas por estatus',
 }
 
@@ -115,7 +113,21 @@ async function saveSystemSettings() {
   }
 }
 
-onMounted(loadAll)
+function scrollToSection() {
+  const tab = String(route.query.tab || '')
+  if (!tab) return
+  nextTick(() => {
+    const id = tab === 'preferencias' ? 'sec-preferencias' : 'sec-ajustes'
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}
+
+watch(() => route.query.tab, scrollToSection)
+
+onMounted(async () => {
+  await loadAll()
+  scrollToSection()
+})
 </script>
 
 <template>
@@ -123,7 +135,7 @@ onMounted(loadAll)
 
   <div v-else class="space-y-6">
     <!-- Preferencias Visuales y Regionales -->
-    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-5">
+    <div id="sec-preferencias" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-5">
       <div class="flex items-center gap-2 font-bold text-base">
         <Palette class="w-5 h-5 text-emerald-500" />
         Preferencias de Interfaz y Visualización
@@ -162,10 +174,6 @@ onMounted(loadAll)
 
       <div class="flex flex-wrap gap-4 pt-2 border-t border-slate-100 dark:border-slate-800 text-sm">
         <label class="inline-flex items-center gap-2 cursor-pointer font-medium">
-          <input v-model="prefsStore.prefs.dashboard_3d_activo" type="checkbox" class="rounded" />
-          Habilitar motor de gráficos 3D WebGL (ECharts-GL)
-        </label>
-        <label class="inline-flex items-center gap-2 cursor-pointer font-medium">
           <input v-model="prefsStore.prefs.sonido_alertas" type="checkbox" class="rounded" />
           Sonido en alertas críticas
         </label>
@@ -191,7 +199,7 @@ onMounted(loadAll)
     </div>
 
     <!-- Notificaciones Push -->
-    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
+    <div id="sec-ajustes" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2 font-bold text-base">
           <BellRing class="w-5 h-5 text-amber-500" />
